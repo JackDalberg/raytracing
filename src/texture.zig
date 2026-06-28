@@ -70,7 +70,7 @@ pub const Noise = struct {
     perm_x: []u8,
     perm_y: []u8,
     perm_z: []u8,
-    rand_vecs: []f32,
+    rand_vecs: []Vec3,
     scale: f32,
 
     pub fn init(allocator: std.mem.Allocator, rand: std.Random, point_count: u32) !Noise {
@@ -84,7 +84,7 @@ pub const Noise = struct {
             .perm_y = try generatePermutation(allocator, rand, point_count),
             .perm_z = try generatePermutation(allocator, rand, point_count),
             .rand_vecs = rand_vecs,
-            .scale = 4,
+            .scale = 2.0,
         };
     }
 
@@ -96,7 +96,22 @@ pub const Noise = struct {
     }
 
     pub fn value(self: Noise, _: f64, _: f64, point: Point) Color {
-        return vec.splat(self.noise(vec.scale(point, self.scale)));
+        //return vec.splat(0.5 + 0.5*self.noise(vec.scale(point, self.scale)));
+        //return vec.splat(self.turbulence(point));
+        return vec.splat(0.5 + 0.5*@sin(self.scale * point[2] + 10 * self.turbulence(point)));
+    }
+
+    fn turbulence(self: Noise, point: Point) f32 {
+        var accum: f32 = 0.0;
+        var temp = point;
+        var weight: f32 = 1.0;
+
+        for (0..7) |_| {
+            accum += weight * self.noise(temp);
+            weight *= 0.5;
+            temp = vec.scale(temp, 2.0);
+        }
+        return @abs(accum);
     }
 
     fn noise(self: Noise, point: Point) f32 {
@@ -119,7 +134,7 @@ pub const Noise = struct {
                 }
             }
         }
-        return trilinearInterpolation(c, u, v, w);
+        return perlinInterpolation(c, u, v, w);
     }
 
     fn toUsize(x: anytype) usize {
@@ -143,7 +158,7 @@ pub const Noise = struct {
         return perm;
     }
 
-    fn trilinearInterpolation(c: [2][2][2]Vec3, u: f32, v: f32, w: f32) f32 {
+    fn perlinInterpolation(c: [2][2][2]Vec3, u: f32, v: f32, w: f32) f32 {
         const uu = u * u * (3 - 2 * u);
         const vv = v * v * (3 - 2 * v);
         const ww = w * w * (3 - 2 * w);
