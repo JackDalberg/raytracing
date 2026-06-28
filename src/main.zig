@@ -57,11 +57,38 @@ pub fn main(init: std.process.Init) !void {
     var camera = Camera.init(&camera_opts);
 
     //try checkeredSpheres(gpa, rand, &camera);
-    try manySpheres(gpa, rand, &camera);
+    //try manySpheres(gpa, rand, &camera);
     //try earth(io, gpa, &camera);
+    try perlinSphere(gpa, rand, &camera);
 }
 
-fn earth(io: std.Io, gpa: Allocator, camera: *Camera) !void {
+pub fn perlinSphere(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
+    var perlin_texture = Texture{ .noise = try .init(gpa, rand, 256) };
+    defer perlin_texture.noise.deinit(gpa);
+    const perlin = Material{ .lambertian = .{ .texture = &perlin_texture } };
+
+    var world = try HitList.init(gpa);
+    defer world.deinit();
+
+    try world.append(.{
+        .sphere = .init(
+            .{ .origin = .{ 0.0, 2.0, 0.0 } },
+            2.0,
+            perlin,
+        ),
+    });
+    try world.append(.{
+        .sphere = .init(
+            .{ .origin = .{ 0.0, -1000.0, 0.0 } },
+            1000.0,
+            perlin,
+        ),
+    });
+
+    try camera.render(Hittable{ .hit_list = world });
+}
+
+pub fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
     var image = try Image.init(io, gpa, .ppm6, "image.ppm");
     defer image.deinit(gpa);
     var earth_texture = Texture{ .image = .{ .image = &image } };

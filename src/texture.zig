@@ -10,6 +10,7 @@ pub const Texture = union(enum) {
     // Single types.
     solid_color: Solid,
     image: Image,
+    noise: Noise,
     // Aggregate types.
     checker: Checker,
 
@@ -60,5 +61,105 @@ pub const Image = struct {
         const i: u32 = @intFromFloat(clamp_u * @as(f32, @floatFromInt(self.image.width)));
         const j: u32 = @intFromFloat(clamp_v * @as(f32, @floatFromInt(self.image.height)));
         return self.image.pixelColor(i, j);
+    }
+};
+
+pub const Noise = struct {
+    point_count: u32,
+    perm_x: []u8,
+    perm_y: []u8,
+    perm_z: []u8,
+    rand_floats: []f32,
+    scale: f32,
+
+    pub fn init(allocator: std.mem.Allocator, rand: std.Random, point_count: u32) !Noise {
+        var rand_floats = try allocator.alloc(f32, point_count);
+        for (0..point_count) |i| {
+            rand_floats[i] = rand.float(f32);
+        }
+        return .{
+            .point_count = point_count,
+            .perm_x = try generatePermutation(allocator, rand, point_count),
+            .perm_y = try generatePermutation(allocator, rand, point_count),
+            .perm_z = try generatePermutation(allocator, rand, point_count),
+            .rand_floats = rand_floats,
+            .scale = 4,
+        };
+    }
+
+    pub fn deinit(self: *Noise, allocator: std.mem.Allocator) void {
+        allocator.free(self.perm_x);
+        allocator.free(self.perm_y);
+        allocator.free(self.perm_z);
+        allocator.free(self.rand_floats);
+    }
+
+    pub fn value(self: Noise, _: f64, _: f64, point: Point) Color {
+        return vec.splat(self.noise(vec.scale(point, self.scale)));
+    }
+
+    fn noise(self: Noise, point: Point) f32 {
+        const i: i32 = @intFromFloat(@floor(point[0]));
+        const j: i32 = @intFromFloat(@floor(point[1]));
+        const k: i32 = @intFromFloat(@floor(point[2]));
+
+        var u: f32 = point[0] - @floor(point[0]);
+        var v: f32 = point[1] - @floor(point[1]);
+        var w: f32 = point[2] - @floor(point[2]);
+        u = u * u * (3 - 2 * u);
+        v = v * v * (3 - 2 * v);
+        w = w * w * (3 - 2 * w);
+        var c: [2][2][2]f32 = undefined;
+
+        for (0..2) |di| {
+            for (0..2) |dj| {
+                for (0..2) |dk| {
+                    const idx = self.perm_x[@mod(toUsize(@as(i32, @intCast(di)) + i), 255)] ^
+                        self.perm_y[@mod(toUsize(@as(i32, @intCast(dj)) + j), 255)] ^
+                        self.perm_z[@mod(toUsize(@as(i32, @intCast(dk)) + k), 255)];
+                    c[di][dj][dk] = self.rand_floats[idx];
+                }
+            }
+        }
+        return trilinearInterpolation(c, u, v, w);
+    }
+
+    fn toUsize(x: anytype) usize {
+        if (x >= 0) {
+            return @intCast(x);
+        }
+        return @intCast(-x);
+    }
+
+    fn generatePermutation(allocator: std.mem.Allocator, rand: std.Random, point_count: u32) ![]u8 {
+        var perm = try allocator.alloc(u8, point_count);
+        for (0..perm.len) |i| {
+            perm[i] = @intCast(i);
+        }
+        for (0..perm.len) |i| {
+            const target = rand.uintAtMost(u8, @intCast(perm.len - 1 - i));
+            const temp = perm[i];
+            perm[i] = perm[target];
+            perm[target] = temp;
+        }
+        return perm;
+    }
+
+    fn trilinearInterpolation(c: [2][2][2]f32, u: f32, v: f32, w: f32) f32 {
+        var accum: f32 = 0.0;
+        for (0..2) |i| {
+            const i_f: f32 = @floatFromInt(i);
+            for (0..2) |j| {
+                const j_f: f32 = @floatFromInt(j);
+                for (0..2) |k| {
+                    const k_f: f32 = @floatFromInt(k);
+                    accum += (i_f * u + (1.0 - i_f) * (1.0 - u)) *
+                        (j_f * v + (1.0 - j_f) * (1.0 - v)) *
+                        (k_f * w + (1.0 - k_f) * (1.0 - w)) *
+                        c[i][j][k];
+                }
+            }
+        }
+        return accum;
     }
 };
