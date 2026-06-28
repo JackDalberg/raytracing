@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const vec = @import("vec.zig");
+const Vec3 = vec.Vec3;
 const Color = vec.Color;
 const Point = vec.Point;
 const ImageData = @import("Image.zig");
@@ -69,20 +70,20 @@ pub const Noise = struct {
     perm_x: []u8,
     perm_y: []u8,
     perm_z: []u8,
-    rand_floats: []f32,
+    rand_vecs: []f32,
     scale: f32,
 
     pub fn init(allocator: std.mem.Allocator, rand: std.Random, point_count: u32) !Noise {
-        var rand_floats = try allocator.alloc(f32, point_count);
+        var rand_vecs = try allocator.alloc(Vec3, point_count);
         for (0..point_count) |i| {
-            rand_floats[i] = rand.float(f32);
+            rand_vecs[i] = vec.randomUnitVec(rand);
         }
         return .{
             .point_count = point_count,
             .perm_x = try generatePermutation(allocator, rand, point_count),
             .perm_y = try generatePermutation(allocator, rand, point_count),
             .perm_z = try generatePermutation(allocator, rand, point_count),
-            .rand_floats = rand_floats,
+            .rand_vecs = rand_vecs,
             .scale = 4,
         };
     }
@@ -91,7 +92,7 @@ pub const Noise = struct {
         allocator.free(self.perm_x);
         allocator.free(self.perm_y);
         allocator.free(self.perm_z);
-        allocator.free(self.rand_floats);
+        allocator.free(self.rand_vecs);
     }
 
     pub fn value(self: Noise, _: f64, _: f64, point: Point) Color {
@@ -103,13 +104,10 @@ pub const Noise = struct {
         const j: i32 = @intFromFloat(@floor(point[1]));
         const k: i32 = @intFromFloat(@floor(point[2]));
 
-        var u: f32 = point[0] - @floor(point[0]);
-        var v: f32 = point[1] - @floor(point[1]);
-        var w: f32 = point[2] - @floor(point[2]);
-        u = u * u * (3 - 2 * u);
-        v = v * v * (3 - 2 * v);
-        w = w * w * (3 - 2 * w);
-        var c: [2][2][2]f32 = undefined;
+        const u: f32 = point[0] - @floor(point[0]);
+        const v: f32 = point[1] - @floor(point[1]);
+        const w: f32 = point[2] - @floor(point[2]);
+        var c: [2][2][2]Vec3 = undefined;
 
         for (0..2) |di| {
             for (0..2) |dj| {
@@ -117,7 +115,7 @@ pub const Noise = struct {
                     const idx = self.perm_x[@mod(toUsize(@as(i32, @intCast(di)) + i), 255)] ^
                         self.perm_y[@mod(toUsize(@as(i32, @intCast(dj)) + j), 255)] ^
                         self.perm_z[@mod(toUsize(@as(i32, @intCast(dk)) + k), 255)];
-                    c[di][dj][dk] = self.rand_floats[idx];
+                    c[di][dj][dk] = self.rand_vecs[idx];
                 }
             }
         }
@@ -145,7 +143,10 @@ pub const Noise = struct {
         return perm;
     }
 
-    fn trilinearInterpolation(c: [2][2][2]f32, u: f32, v: f32, w: f32) f32 {
+    fn trilinearInterpolation(c: [2][2][2]Vec3, u: f32, v: f32, w: f32) f32 {
+        const uu = u * u * (3 - 2 * u);
+        const vv = v * v * (3 - 2 * v);
+        const ww = w * w * (3 - 2 * w);
         var accum: f32 = 0.0;
         for (0..2) |i| {
             const i_f: f32 = @floatFromInt(i);
@@ -153,10 +154,11 @@ pub const Noise = struct {
                 const j_f: f32 = @floatFromInt(j);
                 for (0..2) |k| {
                     const k_f: f32 = @floatFromInt(k);
-                    accum += (i_f * u + (1.0 - i_f) * (1.0 - u)) *
-                        (j_f * v + (1.0 - j_f) * (1.0 - v)) *
-                        (k_f * w + (1.0 - k_f) * (1.0 - w)) *
-                        c[i][j][k];
+                    const weight_vec = Vec3{ u-i_f, v-j_f, w-k_f };
+                    accum += (i_f * uu + (1.0 - i_f) * (1.0 - uu)) *
+                        (j_f * vv + (1.0 - j_f) * (1.0 - vv)) *
+                        (k_f * ww + (1.0 - k_f) * (1.0 - ww)) *
+                        vec.dot(c[i][j][k], weight_vec);
                 }
             }
         }
