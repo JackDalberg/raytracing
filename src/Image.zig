@@ -13,6 +13,7 @@ const Image = @This();
 
 const ImageType = enum {
     ppm,
+    ppm6,
 };
 
 const ImageError = error{
@@ -24,6 +25,92 @@ const ImageError = error{
 
 pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file_name: []const u8) !Image {
     switch (file_type) {
+        .ppm6 => {
+            const cwd = std.Io.Dir.cwd();
+            const file = try cwd.openFile(io, file_name, .{});
+            defer file.close(io);
+
+            var read_buf: [1024]u8 = undefined;
+
+            var file_reader = file.reader(io, &read_buf);
+            const reader = &file_reader.interface;
+
+            var line_buffer = std.Io.Writer.Allocating.init(allocator);
+            defer line_buffer.deinit();
+
+            const ParserState = enum {
+                Start,
+                P6Done,
+                DimensionsDone,
+                HeaderDone,
+                PixelsDone,
+            };
+            var parser_state = ParserState.Start;
+
+            var image: Image = undefined;
+            var max_color_value: u8 = 0;
+
+            // .Start "P6\n" => .P6Read "%d %d\n" => .DimensionsRead "%d\n" => .HeaderDone
+            // Ignores comments in file header (should be of form "#"++... but for now its any non compliant line)
+            while (parser_state != .HeaderDone) {
+                _ = try reader.streamDelimiter(&line_buffer.writer, '\n');
+                switch (parser_state) {
+                    .Start => {
+                        if (std.mem.eql(u8, line_buffer.written(), "P6")) {
+                            parser_state = .P6Done;
+                        }
+                    },
+                    .P6Done => {
+                        if (!std.mem.startsWith(u8, line_buffer.written(), "#")) {
+                            const image_dimensions = line_buffer.written();
+                            var idx: usize = 0;
+                            if (std.mem.find(u8, image_dimensions, " ")) |i| {
+                                idx = i;
+                            } else {
+                                return ImageError.InvalidHeader;
+                            }
+                            image.width = try std.fmt.parseInt(u16, image_dimensions[0..idx], 10);
+                            while (image_dimensions[idx] == ' ') {
+                                idx += 1;
+                            }
+                            image.height = try std.fmt.parseInt(u16, image_dimensions[idx..], 10);
+                            parser_state = .DimensionsDone;
+                        }
+                    },
+                    .DimensionsDone => {
+                        if (!std.mem.startsWith(u8, line_buffer.written(), "#")) {
+                            max_color_value = try std.fmt.parseInt(u8, line_buffer.written(), 10);
+                            parser_state = .HeaderDone;
+                        }
+                    },
+                    else => {},
+                }
+
+                line_buffer.clearRetainingCapacity();
+                // Toss away the '\n'
+                reader.toss(1);
+            }
+            image.pixels = try ArrayList(Color).initCapacity(allocator, image.width * image.height);
+
+            // Now the binary color data
+            var written: usize = 0;
+            var color_buffer: [60]u8 = undefined;
+            while (parser_state != .PixelsDone) {
+                written = try reader.readSliceShort(color_buffer[0..]);
+                if (written < 60) {
+                    parser_state = .PixelsDone;
+                }
+                var idx: usize = 0;
+                while (idx < written) : (idx += 3) {
+                    var color: Color = undefined;
+                    color[0] = @as(f32, @floatFromInt(color_buffer[idx + 0])) / 255.0;
+                    color[1] = @as(f32, @floatFromInt(color_buffer[idx + 1])) / 255.0;
+                    color[2] = @as(f32, @floatFromInt(color_buffer[idx + 2])) / 255.0;
+                    try image.pixels.append(allocator, color);
+                }
+            }
+            return image;
+        },
         .ppm => {
             // P3\n
             // image_width image_height\n

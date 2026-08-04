@@ -67,11 +67,11 @@ pub fn main(init: std.process.Init) !void {
 }
 
 pub fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
-    var image = try Image.init(io, gpa, .ppm, "image.ppm");
+    var image = try Image.init(io, gpa, .ppm6, "image.ppm");
     defer image.deinit(gpa);
     var earth_texture = Texture{ .image = .{ .image = &image } };
     const earth_surface = Material{ .lambertian = .{ .texture = &earth_texture } };
-    const globe = Hittable{ .sphere = .init(.{ .origin = .{ 0.0, 0.0, 0.0 }}, 2.0, earth_surface) };
+    const globe = Hittable{ .sphere = .init(.{ .origin = .{ 0.0, 0.0, 0.0 } }, 2.0, earth_surface) };
 
     try camera.render(globe);
 }
@@ -187,6 +187,7 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
         ),
     });
 
+    std.debug.print("made it to bvhtree.init", .{});
     var tree = BvhTree.init(gpa, rand);
     defer tree.deinit();
     const root = try tree.fromSlice(world.list.items);
