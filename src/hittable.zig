@@ -82,11 +82,8 @@ pub const SortContext = struct {
     pub fn lessThan(ctx: SortContext, a: usize, b: usize) bool {
         const a_box = ctx.items[a].boundingBox();
         const b_box = ctx.items[b].boundingBox();
-        return switch (ctx.seed) {
-            .x => a_box.x0 < b_box.x0,
-            .y => a_box.y0 < b_box.y0,
-            .z => a_box.z0 < b_box.z0,
-        };
+        const axis = @backingInt(ctx.seed);
+        return a_box.min[axis] < b_box.min[axis];
     }
 
     pub fn swap(ctx: SortContext, a: usize, b: usize) void {

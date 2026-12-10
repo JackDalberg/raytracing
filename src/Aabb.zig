@@ -1,5 +1,6 @@
 const vec = @import("vec.zig");
 const Point = vec.Point;
+const Vec3 = vec.Vec3;
 
 const Ray = @import("Ray.zig");
 
@@ -8,68 +9,40 @@ const HitRecord = hittable.HitRecord;
 
 const Aabb = @This();
 
-x0: f32,
-x1: f32,
-y0: f32,
-y1: f32,
-z0: f32,
-z1: f32,
+min: [3]f32,
+max: [3]f32,
 
 pub fn init(a: Point, b: Point) Aabb {
     return .{
-        .x0 = @min(a[0], b[0]),
-        .x1 = @max(a[0], b[0]),
-        .y0 = @min(a[1], b[1]),
-        .y1 = @max(a[1], b[1]),
-        .z0 = @min(a[2], b[2]),
-        .z1 = @max(a[2], b[2]),
+        .min = @min(a, b),
+        .max = @max(a, b),
     };
 }
 
 // Check whether the ray_in intersects ALL intervals in the given time range.
 pub fn intersect(self: Aabb, ray_in: Ray, t_min: f32, t_max: f32) bool {
-    const origin = ray_in.origin;
-    const direction = ray_in.direction;
+    const box_min: Vec3 = self.min;
+    const box_max: Vec3 = self.max;
+    const inv_dir = vec.splat(1.0) / ray_in.direction;
 
-    var t0 = (self.x0 - origin[0]) / direction[0];
-    var t1 = (self.x1 - origin[0]) / direction[0];
+    const t0 = (box_min - ray_in.origin) * inv_dir;
+    const t1 = (box_max - ray_in.origin) * inv_dir;
 
-    var max_possible_time = @min(t_max, @max(t0, t1));
-    var min_possible_time = @max(t_min, @min(t0, t1));
+    const t_near = @min(t0, t1);
+    const t_far = @max(t0, t1);
 
-    if (max_possible_time <= min_possible_time) {
-        return false;
-    }
-
-    t0 = (self.y0 - origin[1]) / direction[1];
-    t1 = (self.y1 - origin[1]) / direction[1];
-
-    max_possible_time = @min(t_max, @max(t0, t1));
-    min_possible_time = @max(t_min, @min(t0, t1));
-
-    if (max_possible_time <= min_possible_time) {
-        return false;
-    }
-
-    t0 = (self.z0 - origin[2]) / direction[2];
-    t1 = (self.z1 - origin[2]) / direction[2];
-
-    max_possible_time = @min(t_max, @max(t0, t1));
-    min_possible_time = @max(t_min, @min(t0, t1));
-
-    if (max_possible_time <= min_possible_time) {
-        return false;
-    }
-    return true;
+    const t_enter = @max(t_min, @reduce(.Max, t_near));
+    const t_exit = @min(t_max, @reduce(.Min, t_far));
+    return t_exit > t_enter;
 }
 
-pub fn combine(box1: Aabb, box2: Aabb) Aabb {
+pub fn combine(a: Aabb, b: Aabb) Aabb {
+    const a_min: Vec3 = a.min;
+    const a_max: Vec3 = a.max;
+    const b_min: Vec3 = b.min;
+    const b_max: Vec3 = b.max;
     return .{
-        .x0 = @min(box1.x0, box2.x0),
-        .x1 = @max(box1.x1, box2.x1),
-        .y0 = @min(box1.y0, box2.y0),
-        .y1 = @max(box1.y1, box2.y1),
-        .z0 = @min(box1.z0, box2.z0),
-        .z1 = @max(box1.z1, box2.z1),
+        .min = @min(a_min, b_min),
+        .max = @max(a_max, b_max),
     };
 }
