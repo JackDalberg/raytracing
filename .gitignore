@@ -2,3 +2,6 @@
 zig-out/
 
 *.ppm
+*.toml
+*.png
+*.jpeg

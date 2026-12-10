@@ -34,16 +34,17 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const gpa = init.gpa;
 
-    var buf: [4 * 1024]u8 = undefined;
-    var file_writer = std.Io.File.stdout().writer(io, &buf);
     var log_writer = std.Io.File.stderr().writer(io, &.{});
     var prng = std.Random.DefaultPrng.init(42);
-    const w = &file_writer.interface;
     const log = &log_writer.interface;
     const rand = prng.random();
 
+    var out_file = try std.Io.Dir.createFile(std.Io.Dir.cwd(), init.io, "output.ppm", .{});
+    var out_writer = out_file.writer(io, &.{});
+    const out_w = &out_writer.interface;
+
     const camera_opts = Camera.Options{
-        .w = w,
+        .w = out_w,
         .log = log,
         .rand = rand,
         .aspect_ratio = 16.0 / 9.0,
