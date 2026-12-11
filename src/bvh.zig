@@ -181,7 +181,7 @@ pub const FlatTree = struct {
     fn computeBounds(primitives: []Hittable) Aabb {
         if (primitives.len == 0) return .none;
         var box = primitives[0].boundingBox();
-        for (primitives[1..]) |prim| {
+        for (primitives[1..]) |*prim| {
             box = box.combine(prim.boundingBox());
         }
         return box;

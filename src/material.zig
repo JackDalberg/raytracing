@@ -2,12 +2,9 @@ const std = @import("std");
 
 const vec = @import("vec.zig");
 const Color = vec.Color;
-
 const Ray = @import("Ray.zig");
-
 const hittable = @import("hittable.zig");
 const HitRecord = hittable.HitRecord;
-
 const texture = @import("texture.zig");
 const Texture = texture.Texture;
 
@@ -42,7 +39,7 @@ pub const Lambertian = struct {
             scatter_direction = rec.normal;
         }
         const scattered = Ray{ .origin = rec.point, .direction = scatter_direction, .time = ray_in.time };
-        const attenuation = self.texture.value(rec.u, rec.v, rec.point);
+        const attenuation = self.texture.value(rec);
 
         return .{
             .attenuation = attenuation,
@@ -52,7 +49,7 @@ pub const Lambertian = struct {
 };
 
 pub const Metal = struct {
-    albedo: Color,
+    albedo: [3]f32,
     fuzz: f32,
 
     pub fn init(albedo: Color, fuzz: f32) Metal {
@@ -66,11 +63,10 @@ pub const Metal = struct {
         var reflected = vec.reflect(ray_in.direction, rec.normal);
         reflected = vec.unit(reflected) + vec.scale(vec.randomUnitVec(rand), self.fuzz);
         const scattered = Ray{ .origin = rec.point, .direction = reflected, .time = ray_in.time };
-        if (vec.dot(scattered.direction, rec.normal) > 0) return null;
+        if (vec.dot(scattered.direction, rec.normal) <= 0) return null;
 
-        const attenuation = self.albedo;
         return .{
-            .attenuation = attenuation,
+            .attenuation = self.albedo,
             .scattered = scattered,
         };
     }

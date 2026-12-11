@@ -19,8 +19,6 @@ pub const HitRecord = struct {
     normal: Vec3 = undefined,
     time: f32 = 0.0,
     material: Material = undefined,
-    u: f32 = 0.0,
-    v: f32 = 0.0,
 
     pub fn init(ray: Ray, time: f32, outward_normal: Vec3, material: Material) HitRecord {
         const front_face = (vec.dot(ray.direction, outward_normal) < 0);
@@ -81,26 +79,13 @@ pub const SortContext = struct {
 };
 
 pub const Sphere = struct {
-    center: Ray,
+    center: [3]f32,
+    velocity: [3]f32 = .{ 0.0, 0.0, 0.0 },
     radius: f32,
     material: Material,
-    aabb: Aabb,
-
-    pub fn init(center: Ray, radius: f32, material: Material) Sphere {
-        const radius_vec = vec.splat(radius);
-        const box1 = Aabb.init(center.atTime(0.0) - radius_vec, center.atTime(0.0) + radius_vec);
-        const box2 = Aabb.init(center.atTime(1.0) - radius_vec, center.atTime(1.0) + radius_vec);
-        const aabb = Aabb.combine(box1, box2);
-        return .{
-            .center = center,
-            .radius = radius,
-            .material = material,
-            .aabb = aabb,
-        };
-    }
 
     pub fn hit(self: *const Sphere, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
-        const center = self.center.atTime(ray.time);
+        const center = @as(Vec3, self.center) + @as(Vec3, self.velocity) * vec.splat(ray.time);
         const oc = center - ray.origin;
         const a = vec.dot(ray.direction, ray.direction);
         const h = vec.dot(ray.direction, oc);
@@ -120,17 +105,14 @@ pub const Sphere = struct {
             }
         }
         const outward_normal = vec.scale(ray.atTime(root) - center, 1 / self.radius);
-        var record: HitRecord = .init(ray, root, outward_normal, self.material);
-        const theta = std.math.acos(-outward_normal[1]);
-        const phi = std.math.atan2(-outward_normal[2], outward_normal[0]) + std.math.pi;
-
-        record.u = phi / (2 * std.math.pi);
-        record.v = theta / std.math.pi;
-        return record;
+        return .init(ray, root, outward_normal, self.material);
     }
 
     pub fn boundingBox(self: *const Sphere) Aabb {
-        return self.aabb;
+        return .{
+            .min = @as(Vec3, self.center) - vec.splat(self.radius),
+            .max = @as(Vec3, self.center) + vec.splat(self.radius),
+        };
     }
 
     pub fn setUv(point: Point, record: *HitRecord) void {

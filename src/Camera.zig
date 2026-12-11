@@ -97,7 +97,7 @@ pub fn init(opts: *const Options) Camera {
     };
 }
 
-pub fn render(self: *const Camera, world: Hittable) !void {
+pub fn render(self: *const Camera, world: *const Hittable) !void {
     try self.w.print("P3\n{} {}\n255\n", .{ self.image_width, self.image_height });
 
     for (0..self.image_height) |j| {
@@ -138,7 +138,7 @@ fn getRay(self: *const Camera, i: usize, j: usize) Ray {
     return .{ .origin = origin, .direction = direction, .time = time };
 }
 
-fn rayColor(self: *const Camera, ray: Ray, world: Hittable, depth: u16) Color {
+fn rayColor(self: *const Camera, ray: Ray, world: *const Hittable, depth: u16) Color {
     if (depth >= self.max_bounce_depth) {
         return .{ 0.0, 0.0, 0.0 };
     }

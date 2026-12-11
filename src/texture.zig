@@ -1,8 +1,10 @@
+const std = @import("std");
+
 const vec = @import("vec.zig");
 const Color = vec.Color;
 const Point = vec.Point;
-
 const ImageData = @import("Image.zig");
+const HitRecord = @import("hittable.zig").HitRecord;
 
 pub const Texture = union(enum) {
     // Single types.
@@ -11,17 +13,17 @@ pub const Texture = union(enum) {
     // Aggregate types.
     checker: Checker,
 
-    pub fn value(self: Texture, u: f32, v: f32, point: Point) Color {
+    pub fn value(self: Texture, rec: HitRecord) Color {
         return switch (self) {
-            inline else => |t| t.value(u, v, point),
+            inline else => |t| t.value(rec),
         };
     }
 };
 
 pub const Solid = struct {
-    color: Color,
+    color: [3]f32,
 
-    pub fn value(self: Solid, _: f32, _: f32, _: Point) Color {
+    pub fn value(self: Solid, _: HitRecord) Color {
         return self.color;
     }
 };
@@ -31,32 +33,32 @@ pub const Checker = struct {
     odd: *Texture,
     inverse_scale: f32,
 
-    pub fn value(self: Checker, u: f32, v: f32, point: Point) Color {
-        const x: i32 = @intFromFloat(@floor(self.inverse_scale * point[0]));
-        const y: i32 = @intFromFloat(@floor(self.inverse_scale * point[1]));
-        const z: i32 = @intFromFloat(@floor(self.inverse_scale * point[2]));
-        const is_even = (@mod(x + y + z, 2) == 0);
+    pub fn value(self: Checker, rec: HitRecord) Color {
+        const is_even = @mod(@reduce(.Add, @as(@Vector(3, i32), @intFromFloat(@floor(rec.point * vec.splat(self.inverse_scale))))), 2) == 0;
         if (is_even) {
-            return self.even.value(u, v, point);
+            return self.even.value(rec);
         }
-        return self.odd.value(u, v, point);
+        return self.odd.value(rec);
     }
 };
 
 pub const Image = struct {
     image: *ImageData,
 
-    pub fn value(self: Image, u: f32, v: f32, _: Point) Color {
-        if (self.image.height == 0) {
-            return .{ 0.0, 1.0, 1.0 };
-        }
+    pub fn value(self: Image, rec: HitRecord) Color {
+        if (self.image.height == 0) return .{ 0.0, 1.0, 1.0 };
+
+        const p = if (rec.front_face) rec.normal else -rec.normal;
+        const theta = std.math.acos(-p[1]);
+        const phi = std.math.atan2(-p[2], p[0]) + std.math.pi;
+        const u = phi / (2.0 * std.math.pi);
+        const v = theta / std.math.pi;
 
         const clamp_u = @max(0.0, @min(1.0, u));
         const clamp_v = @max(0.0, @min(1.0, v));
 
-        const i: u32 = @intFromFloat(clamp_u * @as(f64, @floatFromInt(self.image.width)));
-        const j: u32 = @intFromFloat(clamp_v * @as(f64, @floatFromInt(self.image.height)));
-        const pixel = self.image.pixelColor(i, j);
-        return pixel;
+        const i: u32 = @intFromFloat(clamp_u * @as(f32, @floatFromInt(self.image.width)));
+        const j: u32 = @intFromFloat(clamp_v * @as(f32, @floatFromInt(self.image.height)));
+        return self.image.pixelColor(i, j);
     }
 };

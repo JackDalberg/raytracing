@@ -52,7 +52,7 @@ pub fn init(io: std.Io, allocator: Allocator, file_type: Format, file_name: []co
                 header_done,
                 pixels_done,
             };
-            var parser_state = ParserState.Start;
+            var parser_state = ParserState.start;
 
             var image: Image = undefined;
             var max_color_value: u8 = 0;
@@ -70,10 +70,7 @@ pub fn init(io: std.Io, allocator: Allocator, file_type: Format, file_name: []co
                     .p6_done => {
                         if (!std.mem.startsWith(u8, line_buffer.written(), "#")) {
                             const image_dimensions = line_buffer.written();
-                            const idx = if (std.mem.find(u8, image_dimensions, " ")) |i|
-                                i
-                            else
-                                Error.InvalidHeader;
+                            var idx = std.mem.find(u8, image_dimensions, " ") orelse return Error.InvalidHeader;
 
                             image.width = try std.fmt.parseInt(u16, image_dimensions[0..idx], 10);
                             while (image_dimensions[idx] == ' ') {
@@ -97,7 +94,7 @@ pub fn init(io: std.Io, allocator: Allocator, file_type: Format, file_name: []co
                 reader.toss(1);
             }
             image.pixels = try allocator.alloc(Rgba8, image.width * image.height);
-            errdefer allocator.free(image.pixel);
+            errdefer allocator.free(image.pixels);
 
             // Now the binary color data
             var written: usize = 0;
@@ -196,11 +193,11 @@ pub fn init(io: std.Io, allocator: Allocator, file_type: Format, file_name: []co
 }
 
 pub fn deinit(self: *Image, allocator: Allocator) void {
-    self.pixels.deinit(allocator);
+    allocator.free(self.pixels);
 }
 
 pub fn pixelColor(self: Image, x: u32, y: u32) Color {
-    const p = self.pixels[(self.height - y) * self.width + x];
+    const p = self.pixels[(self.height - y - 1) * self.width + x];
     const v: @Vector(3, u8) = .{ p.r, p.g, p.b };
     return @as(Color, @floatFromInt(v)) * vec.splat(1.0 / 255.0);
 }

@@ -81,18 +81,18 @@ fn checkeredSpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
     var world = try HitList.init(gpa);
     defer world.deinit();
     try world.append(.{
-        .sphere = .init(
-            .{ .origin = .{ 0.0, -10.0, 0.0 } },
-            10.0,
-            mat_checker,
-        ),
+        .sphere = .{
+            .center = .{ 0.0, -10.0, 0.0 },
+            .radius = 10.0,
+            .material = mat_checker,
+        },
     });
     try world.append(.{
-        .sphere = .init(
-            .{ .origin = .{ 0.0, 10.0, 0.0 } },
-            10.0,
-            mat_checker,
-        ),
+        .sphere = .{
+            .center = .{ 0.0, 10.0, 0.0 },
+            .radius = 10.0,
+            .material = mat_checker,
+        },
     });
 
     var tree = Tree.init(gpa, rand);
@@ -113,11 +113,11 @@ fn manySpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
     var world = try HitList.init(gpa);
     defer world.deinit();
     try world.append(.{
-        .sphere = .init( // Ground
-            .{ .origin = .{ 0.0, -1000.0, 0.0 } },
-            1000.0,
-            mat_ground,
-        ),
+        .sphere = .{
+            .center = .{ 0.0, -1000.0, 0.0 },
+            .radius = 1000.0,
+            .material = mat_ground,
+        },
     });
 
     for (0..22) |a| {
@@ -132,7 +132,7 @@ fn manySpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
                 var sphere_material: Material = undefined;
                 if (choose_mat < 0.8) {
                     // diffuse
-                    const albedo = vec.randomVec(rand) * vec.randomVec(rand);
+                    const albedo = @abs(vec.randomVec(rand) * vec.randomVec(rand));
                     sphere_material = .{ .lambertian = .fromColor(albedo) };
                 } else if (choose_mat < 0.95) {
                     // metal
@@ -144,12 +144,11 @@ fn manySpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
                     sphere_material = .{ .dielectric = .{ .refraction_index = 1.5 } };
                 }
                 try world.append(.{
-                    .sphere = .init(
-                        //.{ .origin = center, .direction = vec.splat(rand.float(f32) * 0.2) },
-                        .{ .origin = center },
-                        0.2,
-                        sphere_material,
-                    ),
+                    .sphere = .{
+                        .center = center,
+                        .radius = 0.2,
+                        .material = sphere_material,
+                    },
                 });
             }
         }
@@ -157,31 +156,31 @@ fn manySpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
 
     const material1 = Material{ .dielectric = .{ .refraction_index = 1.5 } };
     try world.append(.{
-        .sphere = .init(
-            .{ .origin = .{ 0.0, 1.0, 0.0 } },
-            1.0,
-            material1,
-        ),
+        .sphere = .{
+            .center = .{ 0.0, 1.0, 0.0 },
+            .radius = 1.0,
+            .material = material1,
+        },
     });
     const material2 = Material{ .lambertian = .fromColor(.{ 0.4, 0.2, 0.1 }) };
     try world.append(.{
-        .sphere = .init(
-            .{ .origin = .{ -4.0, 1.0, 0.0 } },
-            1.0,
-            material2,
-        ),
+        .sphere = .{
+            .center = .{ -4.0, 1.0, 0.0 },
+            .radius = 1.0,
+            .material = material2,
+        },
     });
     const material3 = Material{ .metal = .{ .albedo = .{ 0.7, 0.6, 0.5 }, .fuzz = 0.0 } };
     try world.append(.{
-        .sphere = .init(
-            .{ .origin = .{ 4.0, 1.0, 0.0 } },
-            1.0,
-            material3,
-        ),
+        .sphere = .{
+            .center = .{ 4.0, 1.0, 0.0 },
+            .radius = 1.0,
+            .material = material3,
+        },
     });
 
-    var tree = try FlatTree.init(gpa, world.list.items);
-    defer tree.deinit(gpa);
+    var tree: Hittable = .{ .flat_tree = try FlatTree.init(gpa, world.list.items) };
+    defer tree.flat_tree.deinit(gpa);
 
-    try camera.render(.{ .flat_tree = tree });
+    try camera.render(&tree);
 }
