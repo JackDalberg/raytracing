@@ -3,19 +3,15 @@ const std = @import("std");
 const vec = @import("vec.zig");
 const Vec3 = vec.Vec3;
 const Point = vec.Point;
-
 const Ray = @import("Ray.zig");
-
 const HitList = @import("HitList.zig");
-
 const mat_zig = @import("material.zig");
 const Material = mat_zig.Material;
-
 const Aabb = @import("Aabb.zig");
-
 const bvh = @import("bvh.zig");
 const BvhTree = bvh.BvhTree;
 const BvhNode = bvh.BvhNode;
+const FlatBvhTree = bvh.FlatBvhTree;
 
 pub const HitRecord = struct {
     is_hit: bool = false,
@@ -49,6 +45,7 @@ pub const Hittable = union(enum) {
     hit_list: HitList,
     bvh_tree: BvhTree,
     bvh_node: BvhNode,
+    flat_tree: FlatBvhTree,
 
     pub fn hit(self: Hittable, ray: Ray, t_min: f32, t_max: f32) HitRecord {
         return switch (self) {
@@ -56,6 +53,7 @@ pub const Hittable = union(enum) {
             .hit_list => |hl| hl.hit(ray, t_min, t_max),
             .bvh_tree => |b| b.hit(ray, t_min, t_max),
             .bvh_node => |b| b.hit(ray, t_min, t_max),
+            .flat_tree => |f| f.hit(ray, t_min, t_max),
         };
     }
 
@@ -65,6 +63,7 @@ pub const Hittable = union(enum) {
             .hit_list => |hl| hl.boundingBox(),
             .bvh_tree => |b| b.boundingBox(),
             .bvh_node => |b| b.boundingBox(),
+            .flat_tree => |f| f.boundingBox(),
         };
     }
 };

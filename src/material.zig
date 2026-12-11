@@ -32,12 +32,10 @@ pub const Material = union(enum) {
 };
 
 pub const Lambertian = struct {
-    texture: *Texture,
+    texture: Texture,
 
-    pub fn fromColor(allocator: std.mem.Allocator, color: Color) !Lambertian {
-        const text = try allocator.create(Texture);
-        text.* = .{ .solid_color = .{.color = color} };
-        return .{ .texture = text };
+    pub fn fromColor(color: Color) Lambertian {
+        return .{ .texture = .{ .solid_color = .{ .color = color } } };
     }
 
     pub fn scatter(self: Lambertian, ray_in: Ray, rec: HitRecord, rand: std.Random) Scatter {

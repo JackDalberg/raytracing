@@ -1,16 +1,41 @@
+const math = @import("std").math;
+
 const vec = @import("vec.zig");
 const Point = vec.Point;
 const Vec3 = vec.Vec3;
 
 const Ray = @import("Ray.zig");
 
-const hittable = @import("hittable.zig");
-const HitRecord = hittable.HitRecord;
-
 const Aabb = @This();
 
 min: [3]f32,
 max: [3]f32,
+
+pub const none: Aabb = .{
+    .min = [3]f32{
+        math.floatMax(f32),
+        math.floatMax(f32),
+        math.floatMax(f32),
+    },
+    .max = [3]f32{
+        -math.floatMax(f32),
+        -math.floatMax(f32),
+        -math.floatMax(f32),
+    },
+};
+
+pub const all: Aabb = .{
+    .min = [3]f32{
+        -math.floatMax(f32),
+        -math.floatMax(f32),
+        -math.floatMax(f32),
+    },
+    .max = [3]f32{
+        math.floatMax(f32),
+        math.floatMax(f32),
+        math.floatMax(f32),
+    },
+};
 
 pub fn init(a: Point, b: Point) Aabb {
     return .{

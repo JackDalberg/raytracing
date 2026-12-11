@@ -4,30 +4,22 @@ const vec = @import("vec.zig");
 const Vec3 = vec.Vec3;
 const Point = vec.Point;
 const Color = vec.Color;
-
 const Ray = @import("Ray.zig");
-
 const hittable = @import("hittable.zig");
 const Hittable = hittable.Hittable;
 const Sphere = hittable.Sphere;
 const HitRecord = hittable.HitRecord;
-
 const HitList = @import("HitList.zig");
-
 const Camera = @import("Camera.zig");
-
 const mat = @import("material.zig");
 const Material = mat.Material;
-
 const bvh = @import("bvh.zig");
-const BvhNode = bvh.BvhNode;
 const BvhTree = bvh.BvhTree;
-
+const FlatBvhTree = bvh.FlatBvhTree;
 const texture = @import("texture.zig");
 const Texture = texture.Texture;
 const Checker = texture.Checker;
 const ImageTexture = texture.ImageTexture;
-
 const Image = @import("Image.zig");
 
 pub fn main(init: std.process.Init) !void {
@@ -63,8 +55,8 @@ pub fn main(init: std.process.Init) !void {
     var camera = Camera.init(camera_opts);
 
     //try checkeredSpheres(gpa, rand, &camera);
-    //try manySpheres(gpa, rand, &camera);
-    try earth(io, gpa, &camera);
+    try manySpheres(gpa, rand, &camera);
+    //try earth(io, gpa, &camera);
 }
 
 pub fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
@@ -81,8 +73,8 @@ pub fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camer
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };
-    var checker = Texture{ .checker = .{ .even = &even, .odd = &odd, .inverse_scale = 1.0 / 0.32 } };
-    const mat_checker = Material{ .lambertian = .{ .texture = &checker } };
+    const checker = Texture{ .checker = .{ .even = &even, .odd = &odd, .inverse_scale = 1.0 / 0.32 } };
+    const mat_checker = Material{ .lambertian = .{ .texture = checker } };
 
     var world = try HitList.init(gpa);
     defer world.deinit();
@@ -112,8 +104,8 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };
-    var checker = Texture{ .checker = .{ .even = &even, .odd = &odd, .inverse_scale = 1.0 / 0.32 } };
-    const mat_ground = Material{ .lambertian = .{ .texture = &checker } };
+    const checker = Texture{ .checker = .{ .even = &even, .odd = &odd, .inverse_scale = 1.0 / 0.32 } };
+    const mat_ground = Material{ .lambertian = .{ .texture = checker } };
 
     // World full of objects.
     var world = try HitList.init(gpa);
@@ -139,8 +131,7 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
                 if (choose_mat < 0.8) {
                     // diffuse
                     const albedo = vec.randomVec(rand) * vec.randomVec(rand);
-                    sphere_material = .{ .lambertian = try .fromColor(gpa, albedo) };
-                    defer gpa.destroy(sphere_material.lambertian.texture);
+                    sphere_material = .{ .lambertian = .fromColor(albedo) };
                 } else if (choose_mat < 0.95) {
                     // metal
                     const albedo = Vec3{ 0.5, 0.5, 0.5 } + vec.scale(Vec3{ 1.0, 1.0, 1.0 } + vec.randomVec(rand), 0.25);
@@ -170,8 +161,7 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
             material1,
         ),
     });
-    const material2 = Material{ .lambertian = try .fromColor(gpa, .{ 0.4, 0.2, 0.1 }) };
-    defer gpa.destroy(material2.lambertian.texture);
+    const material2 = Material{ .lambertian = .fromColor(.{ 0.4, 0.2, 0.1 }) };
     try world.append(.{
         .sphere = .init(
             .{ .origin = .{ -4.0, 1.0, 0.0 } },
@@ -189,9 +179,8 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
     });
 
     std.debug.print("made it to bvhtree.init", .{});
-    var tree = BvhTree.init(gpa, rand);
-    defer tree.deinit();
-    const root = try tree.fromSlice(world.list.items);
+    var tree = try FlatBvhTree.init(gpa, world.list.items);
+    defer tree.deinit(gpa);
 
-    try camera.render(root.*);
+    try camera.render(.{ .flat_tree = tree });
 }
