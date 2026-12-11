@@ -1,5 +1,6 @@
+const Image = @This();
+
 const std = @import("std");
-const ArrayList = std.ArrayList;
 
 const vec = @import("vec.zig");
 const Color = vec.Color;
@@ -7,9 +8,14 @@ const Color = vec.Color;
 // In pixels.
 width: u32,
 height: u32,
-pixels: ArrayList(Color),
+pixels: []Rgba8,
 
-const Image = @This();
+const Rgba8 = packed struct(u32) {
+    r: u8,
+    g: u8,
+    b: u8,
+    a: u8 = 255,
+};
 
 const ImageType = enum {
     ppm,
@@ -90,16 +96,15 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
                 // Toss away the '\n'
                 reader.toss(1);
             }
-            image.pixels = try ArrayList(Color).initCapacity(allocator, image.width * image.height);
+            image.pixels = try allocator.alloc(Rgba8, image.width * image.height);
 
             // Now the binary color data
             var written: usize = 0;
             var color_buffer: [60]u8 = undefined;
             while (parser_state != .PixelsDone) {
                 written = try reader.readSliceShort(color_buffer[0..]);
-                if (written < 60) {
-                    parser_state = .PixelsDone;
-                }
+                if (written < 60) parser_state = .PixelsDone;
+
                 var idx: usize = 0;
                 while (idx < written) : (idx += 3) {
                     var color: Color = undefined;
@@ -161,8 +166,8 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
 
             var total_pixels: u32 = 0;
             const image_size = image_width * image_height;
-            var color_list = try ArrayList(Color).initCapacity(allocator, image_width * image_height);
-            while (true) {
+            var pixels = try allocator.alloc(Rgba8, image_width * image_height);
+            for (0..image_size) |pixel_idx| {
                 if (total_pixels > image_size) {
                     return ImageError.InvalidFileFormat;
                 }
@@ -170,9 +175,9 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
                     error.EndOfStream => break,
                     else => return err,
                 };
-                const rgb = line_buffer.written();
-                const color = try parseColor(rgb);
-                try color_list.append(allocator, color);
+                const pix = line_buffer.written();
+                const rgba = try parseRgba8(pix);
+                pixels[pixel_idx] = rgba;
 
                 line_buffer.clearRetainingCapacity();
                 reader.toss(1);
@@ -182,7 +187,7 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
             return .{
                 .width = image_width,
                 .height = image_height,
-                .pixels = color_list,
+                .pixels = pixels,
             };
         },
     }
@@ -193,13 +198,15 @@ pub fn deinit(self: *Image, allocator: std.mem.Allocator) void {
 }
 
 pub fn pixelColor(self: Image, x: u32, y: u32) Color {
-    return self.pixels.items[(self.height - y) * self.width + x];
+    const p = self.pixels[(self.height - y) * self.width + x];
+    const v: @Vector(3, u8) = .{ p.r, p.g, p.b };
+    return @as(Color, @floatFromInt(v)) * vec.splat(1.0 / 255.0);
 }
 
 // Expects rbg to be of the form "ddd ddd ddd"
 // where "d" is a digit 0-9 or not there
 // ex: "255 1 90"
-fn parseColor(rgb: []u8) !Color {
+fn parseRgba8(rgb: []u8) !Rgba8 {
     var idx1: usize = 0;
     var idx2: usize = 0;
     while (rgb[idx2] != ' ') {
@@ -220,8 +227,8 @@ fn parseColor(rgb: []u8) !Color {
     idx1 = idx2;
     const b = try std.fmt.parseInt(u8, rgb[idx1..], 10);
     return .{
-        @as(f32, @floatFromInt(r)) / 255.0,
-        @as(f32, @floatFromInt(g)) / 255.0,
-        @as(f32, @floatFromInt(b)) / 255.0,
+        .r = r,
+        .g = g,
+        .b = b,
     };
 }

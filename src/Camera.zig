@@ -34,7 +34,6 @@ defocus_disk_v: Vec3,
 
 const Camera = @This();
 
-// All values in the Camera are being derived from the fields of the Options struct.
 pub const Options = struct {
     w: *std.Io.Writer,
     log: *std.Io.Writer,
@@ -67,7 +66,7 @@ pub fn init(opts: Options) Camera {
 
     const center = opts.look_from;
 
-    // Viewport dimensions
+    // Viewport dimensions.
     const theta = degreesToRadians(opts.vertical_fov);
     const h = @tan(theta / 2.0);
     const viewport_height = 2.0 * h * opts.focus_dist;
@@ -128,7 +127,6 @@ pub fn render(self: Camera, world: Hittable) !void {
 
             try vec.writeColor(self.w, vec.scale(pixel_color, self.pixel_samples_scale));
         }
-        try self.w.flush();
     }
     try self.w.flush();
     try self.log.writeAll("\rDone.                         \n");
@@ -156,7 +154,6 @@ fn getRay(self: Camera, i: usize, j: usize) Ray {
     return .{ .origin = origin, .direction = direction, .time = time };
 }
 
-// Recursive
 fn rayColor(self: Camera, ray: Ray, world: Hittable, depth: u16) Color {
     if (depth >= self.max_bounce_depth) {
         return .{ 0.0, 0.0, 0.0 };

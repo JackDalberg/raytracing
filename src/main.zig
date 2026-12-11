@@ -31,8 +31,9 @@ pub fn main(init: std.process.Init) !void {
     const log = &log_writer.interface;
     const rand = prng.random();
 
+    var out_buf: [16 * 1024]u8 = undefined;
     var out_file = try std.Io.Dir.createFile(std.Io.Dir.cwd(), init.io, "output.ppm", .{});
-    var out_writer = out_file.writer(io, &.{});
+    var out_writer = out_file.writer(io, &out_buf);
     const out_w = &out_writer.interface;
 
     const camera_opts = Camera.Options{
