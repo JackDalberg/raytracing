@@ -13,9 +13,7 @@ pub const Texture = union(enum) {
 
     pub fn value(self: Texture, u: f64, v: f64, point: Point) Color {
         return switch (self) {
-            .solid_color => |s| s.value(u, v, point),
-            .checker => |c| c.value(u, v, point),
-            .image => |i| i.value(u, v, point),
+            inline else => |t| t.value(u, v, point),
         };
     }
 };

@@ -47,21 +47,13 @@ pub const Hittable = union(enum) {
 
     pub fn hit(self: *const Hittable, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
         return switch (self.*) {
-            .sphere => |*s| s.hit(ray, t_min, t_max),
-            .hit_list => |*hl| hl.hit(ray, t_min, t_max),
-            .tree => |*b| b.hit(ray, t_min, t_max),
-            .node => |*b| b.hit(ray, t_min, t_max),
-            .flat_tree => |*f| f.hit(ray, t_min, t_max),
+            inline else => |*h| h.hit(ray, t_min, t_max),
         };
     }
 
     pub fn boundingBox(self: *const Hittable) Aabb {
         return switch (self.*) {
-            .sphere => |*s| s.boundingBox(),
-            .hit_list => |*hl| hl.boundingBox(),
-            .tree => |*b| b.boundingBox(),
-            .node => |*b| b.boundingBox(),
-            .flat_tree => |*f| f.boundingBox(),
+            inline else => |*h| h.boundingBox(),
         };
     }
 };
@@ -151,7 +143,7 @@ pub const Sphere = struct {
         const theta = std.math.acos(-point[1]);
         const phi = std.math.atan2(-point[2], point[0]) + std.math.pi;
 
-        record.*.u = phi / (2 * std.math.pi);
-        record.*.v = theta / std.math.pi;
+        record.u = phi / (2 * std.math.pi);
+        record.v = theta / std.math.pi;
     }
 };

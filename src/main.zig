@@ -1,4 +1,5 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const vec = @import("vec.zig");
 const Vec3 = vec.Vec3;
@@ -53,14 +54,14 @@ pub fn main(init: std.process.Init) !void {
         .defocus_angle = 0.0,
         .focus_dist = 10.0,
     };
-    var camera = Camera.init(camera_opts);
+    var camera = Camera.init(&camera_opts);
 
     //try checkeredSpheres(gpa, rand, &camera);
     try manySpheres(gpa, rand, &camera);
     //try earth(io, gpa, &camera);
 }
 
-fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
+fn earth(io: std.Io, gpa: Allocator, camera: *Camera) !void {
     var image = try Image.init(io, gpa, .ppm6, "image.ppm");
     defer image.deinit(gpa);
     var earth_texture = Texture{ .image = .{ .image = &image } };
@@ -70,7 +71,7 @@ fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
     try camera.render(globe);
 }
 
-fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
+fn checkeredSpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };
@@ -101,7 +102,7 @@ fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !
     try camera.render(root.*);
 }
 
-fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
+fn manySpheres(gpa: Allocator, rand: std.Random, camera: *Camera) !void {
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };

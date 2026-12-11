@@ -47,26 +47,15 @@ pub const Options = struct {
     focus_dist: f32 = 10.0,
 };
 
-pub fn init(opts: Options) Camera {
-    const w = opts.w;
-    const log = opts.log;
-    const rand = opts.rand;
-
-    const aspect_ratio = opts.aspect_ratio;
-    const image_width = opts.image_width;
-    const image_height: u16 = @max(1, @as(u16, @intFromFloat(@as(f32, @floatFromInt(image_width)) / aspect_ratio)));
-    const max_bounce_depth = opts.max_bounce_depth;
-
+pub fn init(opts: *const Options) Camera {
+    const image_height: u16 = @max(1, @as(u16, @intFromFloat(@as(f32, @floatFromInt(opts.image_width)) / opts.aspect_ratio)));
     const pixel_samples_scale: f32 = 1.0 / @as(f32, @floatFromInt(opts.samples_per_pixel));
-    const samples_per_pixel = opts.samples_per_pixel;
-
-    const center = opts.look_from;
 
     // Viewport dimensions.
     const theta = degreesToRadians(opts.vertical_fov);
     const h = @tan(theta / 2.0);
     const viewport_height = 2.0 * h * opts.focus_dist;
-    const viewport_width = viewport_height * (@as(f32, @floatFromInt(image_width)) / image_height);
+    const viewport_width = viewport_height * (@as(f32, @floatFromInt(opts.image_width)) / image_height);
 
     // Find basis vectors u, v, w for the camera coordinate frame.
     const cam_w = vec.unit(opts.look_from - opts.look_at);
@@ -76,34 +65,33 @@ pub fn init(opts: Options) Camera {
     const viewport_u = vec.scale(cam_u, viewport_width);
     const viewport_v = vec.scale(cam_v, -viewport_height);
 
-    const pixel_delta_u = viewport_u / vec.splat(image_width);
+    const pixel_delta_u = viewport_u / vec.splat(opts.image_width);
     const pixel_delta_v = viewport_v / vec.splat(image_height);
 
     // Calculate postion of top left.
-    const viewport_upper_left = center - vec.scale(cam_w, opts.focus_dist) - vec.scale(viewport_u + viewport_v, 0.5);
+    const viewport_upper_left = opts.look_from - vec.scale(cam_w, opts.focus_dist) - vec.scale(viewport_u + viewport_v, 0.5);
     const pixel00 = viewport_upper_left + vec.scale(pixel_delta_u + pixel_delta_v, 0.5);
 
-    const defocus_angle = opts.defocus_angle;
-    const defocus_radius = opts.focus_dist * @tan(degreesToRadians(defocus_angle / 2.0));
+    const defocus_radius = opts.focus_dist * @tan(degreesToRadians(opts.defocus_angle / 2.0));
     const defocus_disk_u = vec.scale(cam_u, defocus_radius);
     const defocus_disk_v = vec.scale(cam_v, defocus_radius);
 
     return .{
-        .w = w,
-        .log = log,
-        .rand = rand,
+        .w = opts.w,
+        .log = opts.log,
+        .rand = opts.rand,
 
-        .aspect_ratio = aspect_ratio,
-        .image_width = image_width,
+        .aspect_ratio = opts.aspect_ratio,
+        .image_width = opts.image_width,
         .image_height = image_height,
-        .center = center,
+        .center = opts.look_from,
         .pixel00 = pixel00,
         .pixel_delta_u = pixel_delta_u,
         .pixel_delta_v = pixel_delta_v,
         .pixel_samples_scale = pixel_samples_scale,
-        .samples_per_pixel = samples_per_pixel,
-        .max_bounce_depth = max_bounce_depth,
-        .defocus_angle = defocus_angle,
+        .samples_per_pixel = opts.samples_per_pixel,
+        .max_bounce_depth = opts.max_bounce_depth,
+        .defocus_angle = opts.defocus_angle,
         .defocus_disk_u = defocus_disk_u,
         .defocus_disk_v = defocus_disk_v,
     };

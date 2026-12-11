@@ -1,6 +1,7 @@
 const Image = @This();
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const vec = @import("vec.zig");
 const Color = vec.Color;
@@ -29,7 +30,7 @@ pub const Error = error{
     TooManyColors,
 };
 
-pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: Format, file_name: []const u8) !Image {
+pub fn init(io: std.Io, allocator: Allocator, file_type: Format, file_name: []const u8) !Image {
     switch (file_type) {
         .ppm6 => {
             const cwd = std.Io.Dir.cwd();
@@ -194,7 +195,7 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: Format, file_na
     }
 }
 
-pub fn deinit(self: *Image, allocator: std.mem.Allocator) void {
+pub fn deinit(self: *Image, allocator: Allocator) void {
     self.pixels.deinit(allocator);
 }
 

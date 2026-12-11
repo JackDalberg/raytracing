@@ -5,30 +5,23 @@ pub const Point = @Vector(3, f32);
 pub const Color = @Vector(3, f32);
 
 pub fn writeColor(w: *std.Io.Writer, color: Color) !void {
-    const gamma_r = @sqrt(color[0]);
-    const gamma_g = @sqrt(color[1]);
-    const gamma_b = @sqrt(color[2]);
-
-    const r = @as(u8, @intFromFloat(255.0 * @min(1.0, @max(0.0, gamma_r))));
-    const g = @as(u8, @intFromFloat(255.0 * @min(1.0, @max(0.0, gamma_g))));
-    const b = @as(u8, @intFromFloat(255.0 * @min(1.0, @max(0.0, gamma_b))));
-    try w.print("{} {} {}\n", .{ r, g, b });
+    const gamma = @sqrt(color);
+    const rgb = @as(@Vector(3, u8), @intFromFloat(splat(255.0) * @min(splat(1.0), @max(splat(0.0), gamma))));
+    try w.print("{} {} {}\n", .{ rgb[0], rgb[1], rgb[2] });
 }
 
 pub fn len(v: Vec3) f32 {
     return @sqrt(dot(v, v));
 }
 
-pub inline fn dot(v1: Vec3, v2: Vec3) f32 {
+pub fn dot(v1: Vec3, v2: Vec3) f32 {
     return @reduce(.Add, v1 * v2);
 }
 
 pub fn cross(v1: Vec3, v2: Vec3) Vec3 {
-    return .{
-        v1[1] * v2[2] - v1[2] * v2[1],
-        v1[2] * v2[0] - v1[0] * v2[2],
-        v1[0] * v2[1] - v1[1] * v2[0],
-    };
+    const prod1 = @shuffle(f32, v1, undefined, @Vector(3, i32){ 1, 2, 0 }) * @shuffle(f32, v2, undefined, @Vector(3, i32){ 2, 0, 1 });
+    const prod2 = @shuffle(f32, v1, undefined, @Vector(3, i32){ 2, 0, 1 }) * @shuffle(f32, v2, undefined, @Vector(3, i32){ 1, 2, 0 });
+    return prod1 - prod2;
 }
 
 pub fn unit(v: Vec3) Vec3 {
@@ -75,8 +68,7 @@ pub fn randomInUnitDisk(rand: std.Random) Point {
 }
 
 pub fn nearZero(vec: Vec3) bool {
-    const epsilon = 1e-8;
-    return (-epsilon < vec[0] and vec[0] < epsilon) and (-epsilon < vec[1] and vec[1] < epsilon) and (-epsilon < vec[2] and vec[2] < epsilon);
+    return @reduce(.Max, @abs(vec)) < 1e-8;
 }
 
 pub fn reflect(vec: Vec3, normal: Vec3) Vec3 {

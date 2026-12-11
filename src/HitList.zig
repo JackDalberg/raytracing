@@ -1,16 +1,17 @@
 pub const HitList = @This();
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const Ray = @import("Ray.zig");
 const hittable = @import("hittable.zig");
 const Aabb = @import("Aabb.zig");
 
-allocator: std.mem.Allocator,
+allocator: Allocator,
 list: std.ArrayList(hittable.Hittable),
 aabb: ?Aabb,
 
-pub fn init(allocator: std.mem.Allocator) !HitList {
+pub fn init(allocator: Allocator) !HitList {
     return .{
         .allocator = allocator,
         .list = try std.ArrayList(hittable.Hittable).initCapacity(allocator, 0),

@@ -1,4 +1,5 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const hittable = @import("hittable.zig");
 const Hittable = hittable.Hittable;
@@ -8,12 +9,12 @@ const Ray = @import("Ray.zig");
 const Aabb = @import("Aabb.zig");
 
 pub const Tree = struct {
-    allocator: std.mem.Allocator,
+    allocator: Allocator,
     rand: std.Random,
 
     root: ?*Hittable = null,
 
-    pub fn init(allocator: std.mem.Allocator, rand: std.Random) Tree {
+    pub fn init(allocator: Allocator, rand: std.Random) Tree {
         return .{
             .allocator = allocator,
             .rand = rand,
@@ -110,7 +111,7 @@ pub const FlatTree = struct {
     nodes: []FlatNode,
     primitives: []Hittable,
 
-    pub fn init(allocator: std.mem.Allocator, primitives: []Hittable) !FlatTree {
+    pub fn init(allocator: Allocator, primitives: []Hittable) !FlatTree {
         if (primitives.len == 0) {
             return .{ .nodes = &.{}, .primitives = &.{} };
         }
@@ -133,7 +134,7 @@ pub const FlatTree = struct {
         };
     }
 
-    pub fn deinit(self: *FlatTree, allocator: std.mem.Allocator) void {
+    pub fn deinit(self: *FlatTree, allocator: Allocator) void {
         if (self.nodes.len > 0) allocator.free(self.nodes);
         self.* = undefined;
     }

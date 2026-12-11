@@ -23,9 +23,7 @@ pub const Material = union(enum) {
 
     pub fn scatter(self: Material, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
         return switch (self) {
-            .lambertian => |l| l.scatter(ray_in, rec, rand),
-            .metal => |m| m.scatter(ray_in, rec, rand),
-            .dielectric => |d| d.scatter(ray_in, rec, rand),
+            inline else => |m| m.scatter(ray_in, rec, rand),
         };
     }
 };
@@ -81,8 +79,7 @@ pub const Metal = struct {
 pub const Dielectric = struct {
     refraction_index: f32,
 
-    pub fn scatter(self: Dielectric, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
-        _ = rand;
+    pub fn scatter(self: Dielectric, ray_in: Ray, rec: HitRecord, _: std.Random) ?Scatter {
         var refraction_index = self.refraction_index;
         if (rec.front_face) {
             refraction_index = 1.0 / refraction_index;
