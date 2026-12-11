@@ -45,19 +45,12 @@ pub fn init(a: Point, b: Point) Aabb {
 }
 
 // Check whether the ray_in intersects ALL intervals in the given time range.
-pub fn intersect(self: Aabb, ray_in: Ray, t_min: f32, t_max: f32) bool {
-    const box_min: Vec3 = self.min;
-    const box_max: Vec3 = self.max;
-    const inv_dir = vec.splat(1.0) / ray_in.direction;
+pub fn intersect(self: Aabb, origin: Point, inv_dir: Vec3, t_min: f32, t_max: f32) bool {
+    const t0 = (@as(Vec3, self.min) - origin) * inv_dir;
+    const t1 = (@as(Vec3, self.max) - origin) * inv_dir;
 
-    const t0 = (box_min - ray_in.origin) * inv_dir;
-    const t1 = (box_max - ray_in.origin) * inv_dir;
-
-    const t_near = @min(t0, t1);
-    const t_far = @max(t0, t1);
-
-    const t_enter = @max(t_min, @reduce(.Max, t_near));
-    const t_exit = @min(t_max, @reduce(.Min, t_far));
+    const t_enter = @max(t_min, @reduce(.Max, @min(t0, t1)));
+    const t_exit = @min(t_max, @reduce(.Min, @max(t0, t1)));
     return t_exit > t_enter;
 }
 

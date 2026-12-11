@@ -4,7 +4,8 @@ const Allocator = std.mem.Allocator;
 const hittable = @import("hittable.zig");
 const Hittable = hittable.Hittable;
 const HitRecord = hittable.HitRecord;
-const Vec3 = @import("vec.zig").Vec3;
+const vec = @import("vec.zig");
+const Vec3 = vec.Vec3;
 const Ray = @import("Ray.zig");
 const Aabb = @import("Aabb.zig");
 
@@ -93,7 +94,8 @@ pub const Node = struct {
     }
 
     pub fn hit(self: Node, ray_in: Ray, t_min: f32, t_max: f32) ?HitRecord {
-        if (!self.aabb.intersect(ray_in, t_min, t_max)) {
+        const inv_dir = vec.splat(1.0) / ray_in.direction;
+        if (!self.aabb.intersect(ray_in.origin, inv_dir, t_min, t_max)) {
             return null;
         }
 
@@ -141,25 +143,26 @@ pub const FlatTree = struct {
 
     pub fn hit(self: *const FlatTree, ray_in: Ray, t_min: f32, t_max: f32) ?HitRecord {
         if (self.nodes.len == 0) return null;
-        return self.hitNode(0, ray_in, t_min, t_max);
+        const inv_dir = vec.splat(1.0) / ray_in.direction;
+        return self.hitNode(0, ray_in, inv_dir, t_min, t_max);
     }
     pub fn boundingBox(self: *const FlatTree) Aabb {
         if (self.nodes.len == 0) return .none;
         return self.nodes[0].aabb;
     }
 
-    fn hitNode(self: *const FlatTree, node_idx: u32, ray_in: Ray, t_min: f32, t_max: f32) ?HitRecord {
+    fn hitNode(self: *const FlatTree, node_idx: u32, ray_in: Ray, inv_dir: Vec3, t_min: f32, t_max: f32) ?HitRecord {
         const node = self.nodes[node_idx];
-        if (!node.aabb.intersect(ray_in, t_min, t_max)) {
+        if (!node.aabb.intersect(ray_in.origin, inv_dir, t_min, t_max)) {
             return null;
         }
 
         switch (node.kind()) {
             .internal => |children| {
-                const hit_left = self.hitNode(children.left, ray_in, t_min, t_max);
+                const hit_left = self.hitNode(children.left, ray_in, inv_dir, t_min, t_max);
                 const left_time = if (hit_left) |hl| hl.time else t_max;
 
-                return self.hitNode(children.right, ray_in, t_min, left_time) orelse hit_left;
+                return self.hitNode(children.right, ray_in, inv_dir, t_min, left_time) orelse hit_left;
             },
             .leaf => |leaf| {
                 var best: ?HitRecord = null;
