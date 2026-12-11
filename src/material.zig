@@ -14,7 +14,6 @@ const Texture = texture.Texture;
 pub const Scatter = struct {
     attenuation: Color,
     scattered: Ray,
-    is_scattered: bool,
 };
 
 pub const Material = union(enum) {
@@ -22,7 +21,7 @@ pub const Material = union(enum) {
     metal: Metal,
     dielectric: Dielectric,
 
-    pub fn scatter(self: Material, ray_in: Ray, rec: HitRecord, rand: std.Random) Scatter {
+    pub fn scatter(self: Material, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
         return switch (self) {
             .lambertian => |l| l.scatter(ray_in, rec, rand),
             .metal => |m| m.scatter(ray_in, rec, rand),
@@ -38,7 +37,7 @@ pub const Lambertian = struct {
         return .{ .texture = .{ .solid_color = .{ .color = color } } };
     }
 
-    pub fn scatter(self: Lambertian, ray_in: Ray, rec: HitRecord, rand: std.Random) Scatter {
+    pub fn scatter(self: Lambertian, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
         var scatter_direction = rec.normal + vec.randomUnitVec(rand);
         // Degenerate case when random vec cancels rec.normal entirely.
         if (vec.nearZero(scatter_direction)) {
@@ -50,12 +49,11 @@ pub const Lambertian = struct {
         return .{
             .attenuation = attenuation,
             .scattered = scattered,
-            .is_scattered = true,
         };
     }
 };
 
-const Metal = struct {
+pub const Metal = struct {
     albedo: Color,
     fuzz: f32,
 
@@ -66,23 +64,24 @@ const Metal = struct {
         };
     }
 
-    pub fn scatter(self: Metal, ray_in: Ray, rec: HitRecord, rand: std.Random) Scatter {
+    pub fn scatter(self: Metal, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
         var reflected = vec.reflect(ray_in.direction, rec.normal);
         reflected = vec.unit(reflected) + vec.scale(vec.randomUnitVec(rand), self.fuzz);
         const scattered = Ray{ .origin = rec.point, .direction = reflected, .time = ray_in.time };
+        if (vec.dot(scattered.direction, rec.normal) > 0) return null;
+
         const attenuation = self.albedo;
         return .{
             .attenuation = attenuation,
             .scattered = scattered,
-            .is_scattered = (vec.dot(scattered.direction, rec.normal) > 0),
         };
     }
 };
 
-const Dielectric = struct {
+pub const Dielectric = struct {
     refraction_index: f32,
 
-    pub fn scatter(self: Dielectric, ray_in: Ray, rec: HitRecord, rand: std.Random) Scatter {
+    pub fn scatter(self: Dielectric, ray_in: Ray, rec: HitRecord, rand: std.Random) ?Scatter {
         _ = rand;
         var refraction_index = self.refraction_index;
         if (rec.front_face) {
@@ -95,16 +94,14 @@ const Dielectric = struct {
         const sin_theta = @sqrt(1.0 - cos_theta * cos_theta);
 
         const cannot_refract = (refraction_index * sin_theta > 1.0);
-        var refracted: vec.Vec3 = undefined;
-        if (cannot_refract) {
-            refracted = vec.reflect(unit_direction, rec.normal);
-        } else {
-            refracted = vec.refract(unit_direction, rec.normal, refraction_index);
-        }
+        const refracted = if (cannot_refract)
+            vec.reflect(unit_direction, rec.normal)
+        else
+            vec.refract(unit_direction, rec.normal, refraction_index);
+
         return .{
             .attenuation = .{ 1.0, 1.0, 1.0 },
             .scattered = .{ .origin = rec.point, .direction = refracted, .time = ray_in.time },
-            .is_scattered = true,
         };
     }
 

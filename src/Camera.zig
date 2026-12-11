@@ -1,18 +1,16 @@
+const Camera = @This();
+
 const std = @import("std");
 
 const hittable = @import("hittable.zig");
 const Hittable = hittable.Hittable;
 const HitRecord = hittable.HitRecord;
-
 const Ray = @import("Ray.zig");
-
 const vec = @import("vec.zig");
 const Vec3 = vec.Vec3;
 const Point = vec.Point;
 const Color = vec.Color;
-
-const mat = @import("material.zig");
-const Material = mat.Material;
+const Material = @import("material.zig").Material;
 
 w: *std.Io.Writer,
 log: *std.Io.Writer,
@@ -31,8 +29,6 @@ max_bounce_depth: u16,
 defocus_angle: f32,
 defocus_disk_u: Vec3,
 defocus_disk_v: Vec3,
-
-const Camera = @This();
 
 pub const Options = struct {
     w: *std.Io.Writer,
@@ -113,7 +109,7 @@ pub fn init(opts: Options) Camera {
     };
 }
 
-pub fn render(self: Camera, world: Hittable) !void {
+pub fn render(self: *const Camera, world: Hittable) !void {
     try self.w.print("P3\n{} {}\n255\n", .{ self.image_width, self.image_height });
 
     for (0..self.image_height) |j| {
@@ -132,7 +128,7 @@ pub fn render(self: Camera, world: Hittable) !void {
     try self.log.writeAll("\rDone.                         \n");
 }
 
-fn sampleSquare(self: Camera) Vec3 {
+fn sampleSquare(self: *const Camera) Vec3 {
     return .{
         self.rand.float(f32) - 0.5,
         self.rand.float(f32) - 0.5,
@@ -140,7 +136,7 @@ fn sampleSquare(self: Camera) Vec3 {
     };
 }
 
-fn getRay(self: Camera, i: usize, j: usize) Ray {
+fn getRay(self: *const Camera, i: usize, j: usize) Ray {
     const offset = self.sampleSquare();
     const pixel_sample = self.pixel00 + vec.scale(self.pixel_delta_u, offset[0] + @as(f32, @floatFromInt(i))) + vec.scale(self.pixel_delta_v, offset[1] + @as(f32, @floatFromInt(j)));
 
@@ -154,15 +150,13 @@ fn getRay(self: Camera, i: usize, j: usize) Ray {
     return .{ .origin = origin, .direction = direction, .time = time };
 }
 
-fn rayColor(self: Camera, ray: Ray, world: Hittable, depth: u16) Color {
+fn rayColor(self: *const Camera, ray: Ray, world: Hittable, depth: u16) Color {
     if (depth >= self.max_bounce_depth) {
         return .{ 0.0, 0.0, 0.0 };
     }
 
-    const rec = world.hit(ray, 0.001, std.math.inf(f32));
-    if (rec.is_hit) {
-        const scatter = rec.material.scatter(ray, rec, self.rand);
-        if (scatter.is_scattered) {
+    if (world.hit(ray, 0.001, std.math.inf(f32))) |rec| {
+        if (rec.material.scatter(ray, rec, self.rand)) |scatter| {
             return scatter.attenuation * self.rayColor(scatter.scattered, world, depth + 1);
         }
         return Color{ 0.0, 0.0, 0.0 };
@@ -172,7 +166,7 @@ fn rayColor(self: Camera, ray: Ray, world: Hittable, depth: u16) Color {
     return Color{ 1.0, 1.0, 1.0 } * vec.splat(1.0 - a) + Color{ 0.5, 0.7, 1.0 } * vec.splat(a);
 }
 
-fn defocusDiskSample(self: Camera) Point {
+fn defocusDiskSample(self: *const Camera) Point {
     const p = vec.randomInUnitDisk(self.rand);
     return self.center + vec.scale(self.defocus_disk_u, p[0]) + vec.scale(self.defocus_disk_v, p[1]);
 }

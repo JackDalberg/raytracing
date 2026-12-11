@@ -17,19 +17,19 @@ const Rgba8 = packed struct(u32) {
     a: u8 = 255,
 };
 
-const ImageType = enum {
+pub const Format = enum {
     ppm,
     ppm6,
 };
 
-const ImageError = error{
+pub const Error = error{
     InvalidHeader,
     InvalidFileFormat,
     // Too many colors since we assume 0-255 only.
     TooManyColors,
 };
 
-pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file_name: []const u8) !Image {
+pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: Format, file_name: []const u8) !Image {
     switch (file_type) {
         .ppm6 => {
             const cwd = std.Io.Dir.cwd();
@@ -45,11 +45,11 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
             defer line_buffer.deinit();
 
             const ParserState = enum {
-                Start,
-                P6Done,
-                DimensionsDone,
-                HeaderDone,
-                PixelsDone,
+                start,
+                p6_done,
+                dimensions_done,
+                header_done,
+                pixels_done,
             };
             var parser_state = ParserState.Start;
 
@@ -58,35 +58,34 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
 
             // .Start "P6\n" => .P6Read "%d %d\n" => .DimensionsRead "%d\n" => .HeaderDone
             // Ignores comments in file header (should be of form "#"++... but for now its any non compliant line)
-            while (parser_state != .HeaderDone) {
+            while (parser_state != .header_done) {
                 _ = try reader.streamDelimiter(&line_buffer.writer, '\n');
                 switch (parser_state) {
-                    .Start => {
+                    .start => {
                         if (std.mem.eql(u8, line_buffer.written(), "P6")) {
-                            parser_state = .P6Done;
+                            parser_state = .p6_done;
                         }
                     },
-                    .P6Done => {
+                    .p6_done => {
                         if (!std.mem.startsWith(u8, line_buffer.written(), "#")) {
                             const image_dimensions = line_buffer.written();
-                            var idx: usize = 0;
-                            if (std.mem.find(u8, image_dimensions, " ")) |i| {
-                                idx = i;
-                            } else {
-                                return ImageError.InvalidHeader;
-                            }
+                            const idx = if (std.mem.find(u8, image_dimensions, " ")) |i|
+                                i
+                            else
+                                Error.InvalidHeader;
+
                             image.width = try std.fmt.parseInt(u16, image_dimensions[0..idx], 10);
                             while (image_dimensions[idx] == ' ') {
                                 idx += 1;
                             }
                             image.height = try std.fmt.parseInt(u16, image_dimensions[idx..], 10);
-                            parser_state = .DimensionsDone;
+                            parser_state = .dimensions_done;
                         }
                     },
-                    .DimensionsDone => {
+                    .dimensions_done => {
                         if (!std.mem.startsWith(u8, line_buffer.written(), "#")) {
                             max_color_value = try std.fmt.parseInt(u8, line_buffer.written(), 10);
-                            parser_state = .HeaderDone;
+                            parser_state = .header_done;
                         }
                     },
                     else => {},
@@ -97,13 +96,14 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
                 reader.toss(1);
             }
             image.pixels = try allocator.alloc(Rgba8, image.width * image.height);
+            errdefer allocator.free(image.pixel);
 
             // Now the binary color data
             var written: usize = 0;
             var color_buffer: [60]u8 = undefined;
-            while (parser_state != .PixelsDone) {
+            while (parser_state != .pixels_done) {
                 written = try reader.readSliceShort(color_buffer[0..]);
-                if (written < 60) parser_state = .PixelsDone;
+                if (written < 60) parser_state = .pixels_done;
 
                 var idx: usize = 0;
                 while (idx < written) : (idx += 3) {
@@ -137,7 +137,7 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
             _ = try reader.streamDelimiter(&line_buffer.writer, '\n');
             const header = line_buffer.written();
             if (!std.mem.eql(u8, "P3", header)) {
-                return ImageError.InvalidHeader;
+                return Error.InvalidHeader;
             }
             line_buffer.clearRetainingCapacity();
             reader.toss(1);
@@ -159,7 +159,7 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
             _ = try reader.streamDelimiter(&line_buffer.writer, '\n');
             const colors = line_buffer.written();
             if (!std.mem.eql(u8, "255", colors)) {
-                return ImageError.TooManyColors;
+                return Error.TooManyColors;
             }
             line_buffer.clearRetainingCapacity();
             reader.toss(1);
@@ -167,9 +167,10 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, file_type: ImageType, file
             var total_pixels: u32 = 0;
             const image_size = image_width * image_height;
             var pixels = try allocator.alloc(Rgba8, image_width * image_height);
+            errdefer allocator.free(pixels);
             for (0..image_size) |pixel_idx| {
                 if (total_pixels > image_size) {
-                    return ImageError.InvalidFileFormat;
+                    return Error.InvalidFileFormat;
                 }
                 _ = reader.streamDelimiter(&line_buffer.writer, '\n') catch |err| switch (err) {
                     error.EndOfStream => break,

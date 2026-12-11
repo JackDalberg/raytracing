@@ -1,12 +1,12 @@
-const math = @import("std").math;
+const Aabb = @This();
+
+const std = @import("std");
+const math = std.math;
 
 const vec = @import("vec.zig");
 const Point = vec.Point;
 const Vec3 = vec.Vec3;
-
 const Ray = @import("Ray.zig");
-
-const Aabb = @This();
 
 min: [3]f32,
 max: [3]f32,

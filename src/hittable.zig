@@ -9,12 +9,11 @@ const mat_zig = @import("material.zig");
 const Material = mat_zig.Material;
 const Aabb = @import("Aabb.zig");
 const bvh = @import("bvh.zig");
-const BvhTree = bvh.BvhTree;
-const BvhNode = bvh.BvhNode;
-const FlatBvhTree = bvh.FlatBvhTree;
+const Tree = bvh.Tree;
+const Node = bvh.Node;
+const FlatTree = bvh.FlatTree;
 
 pub const HitRecord = struct {
-    is_hit: bool = false,
     front_face: bool = false,
     point: Point = undefined,
     normal: Vec3 = undefined,
@@ -27,7 +26,6 @@ pub const HitRecord = struct {
         const front_face = (vec.dot(ray.direction, outward_normal) < 0);
         const point = ray.atTime(time);
         return .{
-            .is_hit = true,
             .front_face = front_face,
             .point = point,
             .normal = if (front_face) outward_normal else -outward_normal,
@@ -43,50 +41,50 @@ pub const Hittable = union(enum) {
 
     // Aggregate types.
     hit_list: HitList,
-    bvh_tree: BvhTree,
-    bvh_node: BvhNode,
-    flat_tree: FlatBvhTree,
+    tree: Tree,
+    node: Node,
+    flat_tree: FlatTree,
 
-    pub fn hit(self: Hittable, ray: Ray, t_min: f32, t_max: f32) HitRecord {
-        return switch (self) {
-            .sphere => |s| s.hit(ray, t_min, t_max),
-            .hit_list => |hl| hl.hit(ray, t_min, t_max),
-            .bvh_tree => |b| b.hit(ray, t_min, t_max),
-            .bvh_node => |b| b.hit(ray, t_min, t_max),
-            .flat_tree => |f| f.hit(ray, t_min, t_max),
+    pub fn hit(self: *const Hittable, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
+        return switch (self.*) {
+            .sphere => |*s| s.hit(ray, t_min, t_max),
+            .hit_list => |*hl| hl.hit(ray, t_min, t_max),
+            .tree => |*b| b.hit(ray, t_min, t_max),
+            .node => |*b| b.hit(ray, t_min, t_max),
+            .flat_tree => |*f| f.hit(ray, t_min, t_max),
         };
     }
 
-    pub fn boundingBox(self: Hittable) Aabb {
-        return switch (self) {
-            .sphere => |s| s.boundingBox(),
-            .hit_list => |hl| hl.boundingBox(),
-            .bvh_tree => |b| b.boundingBox(),
-            .bvh_node => |b| b.boundingBox(),
-            .flat_tree => |f| f.boundingBox(),
+    pub fn boundingBox(self: *const Hittable) Aabb {
+        return switch (self.*) {
+            .sphere => |*s| s.boundingBox(),
+            .hit_list => |*hl| hl.boundingBox(),
+            .tree => |*b| b.boundingBox(),
+            .node => |*b| b.boundingBox(),
+            .flat_tree => |*f| f.boundingBox(),
         };
     }
 };
 
 pub const SortContext = struct {
     items: []Hittable,
-    seed: SortType,
+    axis: Axis,
     // Which axis to sort by
-    pub const SortType = enum {
+    pub const Axis = enum {
         x,
         y,
         z,
     };
 
-    pub fn lessThan(ctx: SortContext, a: usize, b: usize) bool {
-        const a_box = ctx.items[a].boundingBox();
-        const b_box = ctx.items[b].boundingBox();
-        const axis = @backingInt(ctx.seed);
+    pub fn lessThan(self: SortContext, a: usize, b: usize) bool {
+        const a_box = self.items[a].boundingBox();
+        const b_box = self.items[b].boundingBox();
+        const axis = @backingInt(self.axis);
         return a_box.min[axis] < b_box.min[axis];
     }
 
-    pub fn swap(ctx: SortContext, a: usize, b: usize) void {
-        return std.mem.swap(Hittable, &ctx.items[a], &ctx.items[b]);
+    pub fn swap(self: SortContext, a: usize, b: usize) void {
+        return std.mem.swap(Hittable, &self.items[a], &self.items[b]);
     }
 };
 
@@ -109,7 +107,7 @@ pub const Sphere = struct {
         };
     }
 
-    pub fn hit(self: Sphere, ray: Ray, t_min: f32, t_max: f32) HitRecord {
+    pub fn hit(self: *const Sphere, ray: Ray, t_min: f32, t_max: f32) ?HitRecord {
         const center = self.center.atTime(ray.time);
         const oc = center - ray.origin;
         const a = vec.dot(ray.direction, ray.direction);
@@ -118,7 +116,7 @@ pub const Sphere = struct {
 
         const discriminant = h * h - a * c;
         if (discriminant < 0) {
-            return .{ .is_hit = false };
+            return null;
         }
 
         const sqrtd = @sqrt(discriminant);
@@ -126,7 +124,7 @@ pub const Sphere = struct {
         if (root < t_min or root > t_max) {
             root = (h + sqrtd) / a;
             if (root < t_min or root > t_max) {
-                return .{ .is_hit = false };
+                return null;
             }
         }
         const outward_normal = vec.scale(ray.atTime(root) - center, 1 / self.radius);
@@ -139,7 +137,7 @@ pub const Sphere = struct {
         return record;
     }
 
-    pub fn boundingBox(self: Sphere) Aabb {
+    pub fn boundingBox(self: *const Sphere) Aabb {
         return self.aabb;
     }
 

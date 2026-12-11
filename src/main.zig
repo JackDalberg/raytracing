@@ -11,11 +11,10 @@ const Sphere = hittable.Sphere;
 const HitRecord = hittable.HitRecord;
 const HitList = @import("HitList.zig");
 const Camera = @import("Camera.zig");
-const mat = @import("material.zig");
-const Material = mat.Material;
+const Material = @import("material.zig").Material;
 const bvh = @import("bvh.zig");
-const BvhTree = bvh.BvhTree;
-const FlatBvhTree = bvh.FlatBvhTree;
+const Tree = bvh.Tree;
+const FlatTree = bvh.FlatTree;
 const texture = @import("texture.zig");
 const Texture = texture.Texture;
 const Checker = texture.Checker;
@@ -33,6 +32,7 @@ pub fn main(init: std.process.Init) !void {
 
     var out_buf: [16 * 1024]u8 = undefined;
     var out_file = try std.Io.Dir.createFile(std.Io.Dir.cwd(), init.io, "output.ppm", .{});
+    defer out_file.close(init.io);
     var out_writer = out_file.writer(io, &out_buf);
     const out_w = &out_writer.interface;
 
@@ -60,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
     //try earth(io, gpa, &camera);
 }
 
-pub fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
+fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
     var image = try Image.init(io, gpa, .ppm6, "image.ppm");
     defer image.deinit(gpa);
     var earth_texture = Texture{ .image = .{ .image = &image } };
@@ -70,7 +70,7 @@ pub fn earth(io: std.Io, gpa: std.mem.Allocator, camera: *Camera) !void {
     try camera.render(globe);
 }
 
-pub fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
+fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };
@@ -94,14 +94,14 @@ pub fn checkeredSpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camer
         ),
     });
 
-    var tree = BvhTree.init(gpa, rand);
+    var tree = Tree.init(gpa, rand);
     defer tree.deinit();
     const root = try tree.fromSlice(world.list.items);
 
     try camera.render(root.*);
 }
 
-pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
+fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !void {
     // Materials for the world.
     var even = Texture{ .solid_color = .{ .color = .{ 0.2, 0.3, 0.1 } } };
     var odd = Texture{ .solid_color = .{ .color = .{ 0.9, 0.9, 0.9 } } };
@@ -179,8 +179,7 @@ pub fn manySpheres(gpa: std.mem.Allocator, rand: std.Random, camera: *Camera) !v
         ),
     });
 
-    std.debug.print("made it to bvhtree.init", .{});
-    var tree = try FlatBvhTree.init(gpa, world.list.items);
+    var tree = try FlatTree.init(gpa, world.list.items);
     defer tree.deinit(gpa);
 
     try camera.render(.{ .flat_tree = tree });

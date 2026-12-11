@@ -2,12 +2,12 @@ const vec = @import("vec.zig");
 const Color = vec.Color;
 const Point = vec.Point;
 
-const Image = @import("Image.zig");
+const ImageData = @import("Image.zig");
 
 pub const Texture = union(enum) {
     // Single types.
     solid_color: Solid,
-    image: ImageTexture,
+    image: Image,
     // Aggregate types.
     checker: Checker,
 
@@ -45,12 +45,12 @@ pub const Checker = struct {
     }
 };
 
-pub const ImageTexture = struct {
-    image: *Image,
+pub const Image = struct {
+    image: *ImageData,
 
-    pub fn value(self: ImageTexture, u: f64, v: f64, _: Point) Color {
+    pub fn value(self: Image, u: f64, v: f64, _: Point) Color {
         if (self.image.height == 0) {
-            return .{0.0, 1.0, 1.0};
+            return .{ 0.0, 1.0, 1.0 };
         }
 
         const clamp_u = @max(0.0, @min(1.0, u));
